@@ -1,0 +1,8 @@
+comment:
+  after_n_builds: 1
+
+coverage:
+  status:
+    project:
+      default:
+        informational: false

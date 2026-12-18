@@ -1,0 +1,109 @@
+name: ci
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  stable:
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install
+        if: ${{ matrix.os != 'windows-latest' }}
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: install on windows
+        if: ${{ matrix.os == 'windows-latest' }}
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser; irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          "C:\Users\runneradmin\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: moon version
+        run: |
+          moon version --all
+
+      - name: moon update
+        run: |
+          moon update
+
+      - name: moon info
+        run: |
+          moon info --target wasm,wasm-gc,js,native
+          git diff --exit-code
+
+      - name: moon check (wasm, wasm-gc, js, native)
+        run: |
+          moon check --target wasm --deny-warn
+          moon check --target wasm-gc --deny-warn
+          moon check --target js --deny-warn
+          moon check --target native --deny-warn
+
+      - name: format check
+        if: ${{ matrix.os != 'windows-latest' }}
+        run: |
+          moon fmt --check
+
+      - name: moon test (wasm, wasm-gc, js, native)
+        run: |
+          moon test --target wasm
+          moon test --target wasm-gc
+          moon test --target js
+          moon test --target native
+
+      - name: moon build (wasm, wasm-gc, js, native)
+        run: |
+          moon build --target wasm
+          moon build --target wasm-gc
+          moon build --target js
+          moon build --target native
+
+      # README.mbt.md sits at the module root, which is not a package when
+      # `source = "src"`; copy it into the package to run its `mbt check` blocks.
+      - name: check README examples
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: |
+          cp README.mbt.md src/README.mbt.md
+          moon test --target wasm
+          rm src/README.mbt.md
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: moon update
+        run: moon update
+
+      - name: Generate coverage report
+        run: |
+          moon coverage clean
+          moon test --target native --enable-coverage
+          moon coverage analyze -p justjavac/mermaid -- -f cobertura -o coverage.xml
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          use_oidc: true
+          files: coverage.xml
+          name: coverage
+          disable_search: true
+          fail_ci_if_error: false

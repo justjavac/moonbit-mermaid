@@ -1,0 +1,5 @@
+import {
+  "justjavac/mermaid",
+}
+
+pkgtype(kind: "executable")

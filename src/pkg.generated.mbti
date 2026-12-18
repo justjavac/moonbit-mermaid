@@ -1,0 +1,44 @@
+// Generated file, DON'T EDIT IT
+package "justjavac/mermaid"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn render(String) -> String raise MermaidError
+
+pub fn render_with(String, RenderOptions) -> String raise MermaidError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror MermaidError {
+  UnsupportedDiagram(String)
+  ParseError(String)
+  LimitExceeded(String)
+}
+pub fn MermaidError::message(Self) -> String
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Direction {
+  TopDown
+  LeftRight
+  RightLeft
+  BottomUp
+}
+
+#derive(Eq, @debug.Debug)
+pub struct RenderOptions {
+  font_size : Int32
+  padding : Int32
+  node_sep : Int32
+  rank_sep : Int32
+  edge_sep : Int32
+  bold : Bool
+}
+pub fn RenderOptions::new(font_size? : Int32, padding? : Int32, node_sep? : Int32, rank_sep? : Int32, edge_sep? : Int32, bold? : Bool) -> Self
+
+// Type aliases
+
+// Traits
