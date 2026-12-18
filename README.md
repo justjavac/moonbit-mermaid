@@ -209,11 +209,14 @@ The implementation mirrors Pele's data-oriented pipeline:
 
 - **Parsing (`src/parse.mbt`)**: one pass over UTF-16 code units with character
   code checks, no regular expressions. Node ids are interned in an
-  open-addressed table backed by parallel arrays. Tokens and models are stored
-  in flat arrays; edge count is capped at 5000.
+  open-addressed table backed by parallel arrays, comparing source ranges
+  directly so repeated references do not allocate; parse-term buffers are
+  reused between statements. Tokens and models are stored in flat arrays; edge
+  count is capped at 5000.
 - **Measurement (`src/measure.mbt`)**: built-in Arial advance table (95
   printable ASCII widths for regular and bold), wide/zero-width classes and
-  `<br>` splitting. Deterministic across backends and no DOM required.
+  `<br>` splitting that shares the original string for single-line labels.
+  Deterministic across backends and no DOM required.
 - **Layout (`src/layout.mbt`)**: custom Sugiyama-style layered layout:
   1. iterative DFS back-edge reversal for cycle removal;
   2. longest-path ranking via Kahn topological order;
@@ -225,7 +228,8 @@ The implementation mirrors Pele's data-oriented pipeline:
      alternating relaxation;
   6. direction applied as a final coordinate mapping (`TD`/`BT`/`LR`/`RL`).
 - **Rendering (`src/render.mbt`)**: SVG string assembly into one
-  `StringBuilder`; coordinates formatted through integer hundredths;
+  `StringBuilder`; coordinates are rounded to integer hundredths and written
+  digit-by-digit directly into the builder without temporary strings;
   arrowheads are explicit paths (no `<defs>`/marker id collisions); labels have
   a single-line fast path; XML escaping only walks strings that need it.
 
@@ -240,8 +244,8 @@ backends, geometric mean across eight flowchart workloads from 13 to 200 nodes:
 
 | Backend | vs `moonbit-community/mermaid` | vs `mizchi/moomaid` |
 | --- | ---: | ---: |
-| native | 64.9× faster | 2.3× faster |
-| wasm-gc | 88.0× faster | 2.4× faster |
+| native | 200.9× faster | 7.2× faster |
+| wasm-gc | 118.0× faster | 3.2× faster |
 
 `mizchi/moomaid` 0.4.1 officially supports only `js` and `wasm`; its native and
 wasm-gc numbers were taken from the same source with only `supported_targets`

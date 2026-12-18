@@ -8,8 +8,65 @@
 const ROOT_STYLE : String = "max-width:100%;height:auto;font-family:var(--mermaid-font,'trebuchet ms',verdana,arial,sans-serif);--mm-bg:var(--mermaid-bg,#ffffff);--mm-fg:var(--mermaid-fg,#333333);--mm-line:var(--mermaid-line,#333333);--mm-node-fill:var(--mermaid-node-fill,#ECECFF);--mm-node-border:var(--mermaid-node-border,#9370DB);--mm-label-bg:var(--mermaid-label-bg,#e8e8e8);--mm-cluster-fill:var(--mermaid-cluster-fill,#ffffde);--mm-cluster-border:var(--mermaid-cluster-border,#aaaa33);"
 
 ///|
+const DIGIT_PAIRS : String = "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
+
+///|
+fn write_two(sb : StringBuilder, n : Int32) -> Unit {
+  let i = n * 2
+  sb.write_char(DIGIT_PAIRS.unsafe_get(i).to_int().unsafe_to_char())
+  sb.write_char(DIGIT_PAIRS.unsafe_get(i + 1).to_int().unsafe_to_char())
+}
+
+///|
+fn write_uint(sb : StringBuilder, n : Int32) -> Unit {
+  if n >= 10000 {
+    write_uint(sb, n / 10000)
+    let r = n % 10000
+    write_two(sb, r / 100)
+    write_two(sb, r % 100)
+  } else if n >= 100 {
+    write_uint(sb, n / 100)
+    write_two(sb, n % 100)
+  } else if n >= 10 {
+    write_two(sb, n)
+  } else {
+    sb.write_char((48 + n).unsafe_to_char())
+  }
+}
+
+///|
 fn write_num(sb : StringBuilder, v : Double) -> Unit {
-  sb.write_string(fmt_num(v))
+  let n = (v * 100.0).round().to_int()
+  if n == 0 {
+    sb.write_char('0')
+    return
+  }
+  let mut m = n
+  if m < 0 {
+    sb.write_char('-')
+    m = -m
+  }
+  let q = m / 100
+  let r = m % 100
+  if q > 0 {
+    write_uint(sb, q)
+  } else if r != 0 {
+    sb.write_char('0')
+  }
+  if r != 0 {
+    sb.write_char('.')
+    if r < 10 {
+      sb.write_char('0')
+    }
+    let tens = r / 10
+    if tens > 0 {
+      sb.write_char((48 + tens).unsafe_to_char())
+    }
+    let ones = r % 10
+    if ones != 0 {
+      sb.write_char((48 + ones).unsafe_to_char())
+    }
+  }
 }
 
 ///|
@@ -86,7 +143,7 @@ fn draw_arrow(
 fn draw_label_box(
   sb : StringBuilder,
   lines : Array[String],
-  widths : Array[Double],
+  max_w : Double,
   cx : Double,
   cy : Double,
   font_size : Int32,
@@ -95,12 +152,6 @@ fn draw_label_box(
   pad_y : Double,
   with_border : Bool,
 ) -> Unit {
-  let mut max_w = 0.0
-  for w in widths {
-    if w > max_w {
-      max_w = w
-    }
-  }
   let box_w = max_w + 2.0 * pad_x
   let box_h = lines.length().to_double() * line_height + 2.0 * pad_y
   let rx = cx - box_w / 2.0
@@ -122,6 +173,7 @@ fn draw_label_box(
   sb.write_string("/>")
   let top = cy - box_h / 2.0 + pad_y
   let shift = font_size.to_double() * 0.35
+  let font_str = font_size.to_string()
   let mut i = 0
   while i < lines.length() {
     let y = top + line_height * (i.to_double() + 0.5) + shift
@@ -130,7 +182,7 @@ fn draw_label_box(
     sb.write_string("\" y=\"")
     write_num(sb, y)
     sb.write_string("\" text-anchor=\"middle\" font-size=\"")
-    sb.write_string(font_size.to_string())
+    sb.write_string(font_str)
     sb.write_string("\" fill=\"var(--mm-fg,#333333)\">")
     sb.write_string(escape_xml(lines[i]))
     sb.write_string("</text>")
@@ -154,7 +206,7 @@ fn draw_edge_label(
   draw_label_box(
     sb,
     lines,
-    lay.edge_label_widths[e],
+    lay.edge_label_w[e],
     cx,
     cy,
     lay.edge_font_size,
@@ -553,6 +605,7 @@ fn draw_shape(
 fn draw_nodes(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
   let font = lay.font_size
   let shift = font.to_double() * 0.35
+  let font_str = font.to_string()
   let mut i = 0
   let real = lay.n_real
   while i < real {
@@ -563,7 +616,7 @@ fn draw_nodes(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
     sb.write_string("<g class=\"node\" id=\"flowchart-")
     sb.write_string(escape_xml(g.node_ids[i]))
     sb.write_string("-")
-    sb.write_string(i.to_string())
+    write_uint(sb, i)
     sb.write_string("\" transform=\"translate(")
     write_num(sb, cx)
     sb.write_string(",")
@@ -571,8 +624,6 @@ fn draw_nodes(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
     sb.write_string(")\">")
     draw_shape(sb, g.node_shapes[i], w, h)
     let lines = lay.node_lines[i]
-    let widths = lay.node_widths[i]
-    let _ = widths
     let top = -h / 2.0
     let mut li = 0
     while li < lines.length() {
@@ -580,7 +631,7 @@ fn draw_nodes(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
       sb.write_string("<text class=\"nodeLabel\" x=\"0\" y=\"")
       write_num(sb, y)
       sb.write_string("\" text-anchor=\"middle\" font-size=\"")
-      sb.write_string(font.to_string())
+      sb.write_string(font_str)
       sb.write_string("\" fill=\"var(--mm-fg,#333333)\">")
       sb.write_string(escape_xml(lines[li]))
       sb.write_string("</text>")
@@ -648,6 +699,7 @@ fn draw_clusters(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
   let title_h = lay.line_height
   let font = lay.font_size
   let shift = font.to_double() * 0.35
+  let font_str = font.to_string()
   gi = 0
   while gi < ng {
     if max_x[gi] > min_x[gi] {
@@ -673,7 +725,7 @@ fn draw_clusters(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
         sb.write_string("\" y=\"")
         write_num(sb, y0 + 10.0 + title_h / 2.0 + shift)
         sb.write_string("\" font-size=\"")
-        sb.write_string(font.to_string())
+        sb.write_string(font_str)
         sb.write_string("\" fill=\"var(--mm-fg,#333333)\">")
         sb.write_string(escape_xml(title))
         sb.write_string("</text>")
@@ -687,7 +739,8 @@ fn draw_clusters(sb : StringBuilder, g : Graph, lay : Layout) -> Unit {
 ///|
 fn draw_svg(g : Graph, lay : Layout, _opt : RenderOptions) -> String {
   let m = g.edge_tail.length()
-  let sb = StringBuilder(capacity=1024 + lay.n_real * 180 + m * 160)
+  let ng = g.group_titles.length()
+  let sb = StringBuilder(capacity=1024 + (lay.n_real + m) * 420 + ng * 400)
   sb.write_string(
     "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"mermaid\" viewBox=\"0 0 ",
   )

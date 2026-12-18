@@ -1,4 +1,11 @@
 ///|
+fn fmt_num(v : Double) -> String {
+  let sb = StringBuilder(capacity=16)
+  write_num(sb, v)
+  sb.to_string()
+}
+
+///|
 test "text measurement covers ASCII, wide, zero-width and surrogate pairs" {
   assert_true(measure_width("Hello", 16, false) > 0.0)
   assert_true(
@@ -103,6 +110,8 @@ test "coordinate formatting rounds to hundredths" {
   assert_eq(fmt_num(-1.04), "-1.04")
   assert_eq(fmt_num(12.345), "12.35")
   assert_eq(fmt_num(1234.5), "1234.5")
+  assert_eq(fmt_num(0.5), "0.5")
+  assert_eq(fmt_num(12345.6), "12345.6")
 }
 
 ///|

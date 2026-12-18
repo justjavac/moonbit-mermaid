@@ -73,15 +73,15 @@ that case.
 
 | Case | justjavac/mermaid | moonbit-community | mizchi/moomaid | vs community | vs moomaid |
 |---|---:|---:|---:|---:|---:|
-| `tree-20` | 115.9 | 9254.1 | 330.0 | 79.8× | 2.8× |
-| `tree-50` | 281.1 | 19511.5 | 765.6 | 69.4× | 2.7× |
-| `tree-100` | 513.3 | 40229.5 | 1783.4 | 78.4× | 3.5× |
-| `tree-200` | 970.7 | 72818.1 | 3881.5 | 75.0× | 4.0× |
-| `mesh-50+20lbl` | 800.6 | 37400.5 | 1168.6 | 46.7× | 1.5× |
-| `mesh-100+50lbl` | 1959.7 | 89291.5 | 3272.0 | 45.6× | 1.7× |
-| `shapes-13` | 148.2 | 11775.5 | 289.0 | 79.4× | 1.9× |
-| `realistic-17` | 230.0 | 13164.9 | 403.3 | 57.2× | 1.8× |
-| **Geomean** | — | — | — | **64.9×** | **2.3×** |
+| `tree-20` | 40.5 | 9208.5 | 322.4 | 227.5× | 8.0× |
+| `tree-50` | 88.9 | 17670.1 | 758.3 | 198.7× | 8.5× |
+| `tree-100` | 176.2 | 35673.2 | 1481.5 | 202.4× | 8.4× |
+| `tree-200` | 331.9 | 70276.9 | 3459.4 | 211.7× | 10.4× |
+| `mesh-50+20lbl` | 209.7 | 34916.7 | 1226.0 | 166.5× | 5.8× |
+| `mesh-100+50lbl` | 646.2 | 85157.3 | 3005.2 | 131.8× | 4.7× |
+| `shapes-13` | 38.8 | 11392.4 | 260.5 | 293.3× | 6.7× |
+| `realistic-17` | 61.1 | 13034.9 | 403.7 | 213.2× | 6.6× |
+| **Geomean** | — | — | — | **200.9×** | **7.2×** |
 
 SVG output size (bytes):
 
@@ -102,59 +102,65 @@ SVG output size (bytes):
 
 | Case | justjavac/mermaid | moonbit-community | mizchi/moomaid | vs community | vs moomaid |
 |---|---:|---:|---:|---:|---:|
-| `tree-20` | 79.7 | 11619.3 | 207.0 | 145.8× | 2.6× |
-| `tree-50` | 159.6 | 19154.7 | 450.1 | 120.0× | 2.8× |
-| `tree-100` | 343.0 | 31380.1 | 1028.7 | 91.5× | 3.0× |
-| `tree-200` | 748.5 | 62752.2 | 2915.6 | 83.8× | 3.9× |
-| `mesh-50+20lbl` | 484.2 | 25722.5 | 707.4 | 53.1× | 1.5× |
-| `mesh-100+50lbl` | 1373.3 | 60359.6 | 3770.8 | 44.0× | 2.7× |
-| `shapes-13` | 72.3 | 9784.7 | 134.2 | 135.2× | 1.9× |
-| `realistic-17` | 109.5 | 9333.4 | 195.3 | 85.2× | 1.8× |
-| **Geomean** | — | — | — | **88.0×** | **2.4×** |
+| `tree-20` | 53.4 | 10278.5 | 193.3 | 192.5× | 3.6× |
+| `tree-50` | 98.2 | 15165.6 | 375.4 | 154.4× | 3.8× |
+| `tree-100` | 224.2 | 26336.9 | 883.0 | 117.5× | 3.9× |
+| `tree-200` | 498.3 | 46362.8 | 2573.7 | 93.0× | 5.2× |
+| `mesh-50+20lbl` | 244.9 | 23545.0 | 748.5 | 96.2× | 3.1× |
+| `mesh-100+50lbl` | 911.1 | 48054.5 | 2099.6 | 52.7× | 2.3× |
+| `shapes-13` | 43.2 | 8744.3 | 115.0 | 202.3× | 2.7× |
+| `realistic-17` | 78.4 | 8841.7 | 179.1 | 112.7× | 2.3× |
+| **Geomean** | — | — | — | **118.0×** | **3.2×** |
 
 SVG output bytes are identical to the native table because the output is a
 pure function of the input.
 
 ## Analysis
 
-**Versus `moonbit-community/mermaid` (44–146×).** The community package is a
-full Mermaid implementation built on `moonbitlang/async`, `moonbit-community/yaml`
-and `moonbit-community/elk`. A single render pays for async runtime setup,
-configuration/YAML parsing, an ELK compound-layout pass, and a much larger SVG
-serializer (4–9× the bytes, mostly `<style>` rules and per-node class
-attributes). `justjavac/mermaid` has no dependencies, parses with a single-pass
-hand-written scanner, lays out with a flat-array layered engine and emits a
-minimal SVG with short attribute values. Its cost scales nearly linearly with
-node count: 100-node tree ≈ 3–4× the 20-node tree, and 200-node tree ≈ 6–7×.
+**Versus `moonbit-community/mermaid` (native 132–293×, wasm-gc 53–202×).** The
+community package is a full Mermaid implementation built on
+`moonbitlang/async`, `moonbit-community/yaml` and `moonbit-community/elk`. A
+single render pays for async runtime setup, configuration/YAML parsing, an ELK
+compound-layout pass, and a much larger SVG serializer (4–9× the bytes, mostly
+`<style>` rules and per-node class attributes). `justjavac/mermaid` has no
+dependencies, parses with a single-pass hand-written scanner, lays out with a
+flat-array layered engine and emits a minimal SVG with short attribute values.
 
-**Versus `mizchi/moomaid` (1.5–4.0×).** `moomaid` is already a lean native
-MoonBit renderer, so the margin is narrower. Its per-render cost includes
-`crater-layout` / `crater-core` box layout, `mizchi/css` style resolution and
-`mizchi/font` / `mizchi/svg` output, plus a more general parser built on
-`mizchi/syntree`. The gap is largest on deep trees (3–4× at 100–200 nodes),
-where `justjavac/mermaid`'s Fenwick-tree crossing reduction, barycenter sweeps
-and PAV coordinate relaxation run over flat `Int32Array`/`Float64Array` buffers
-with CSR adjacency and no per-node objects. It is smallest on dense meshes with
-many edge labels (1.5×), where label measurement and chain routing dominate for
-both engines. `moomaid` also produces smaller SVG on most cases (it emits
-compact paths without extra `<g>` wrappers), so the win is purely CPU time, not
-output size.
+**Versus `mizchi/moomaid` (native 4.7–10.4×, wasm-gc 2.3–5.2×).** `moomaid` is
+already a lean native MoonBit renderer, so the margin is narrower than against
+the community package. Its per-render cost includes `crater-layout` /
+`crater-core` box layout, `mizchi/css` style resolution and `mizchi/font` /
+`mizchi/svg` output, plus a more general parser built on `mizchi/syntree`. The
+gap is largest on deep trees and small shape-heavy diagrams, where
+`justjavac/mermaid`'s Fenwick-tree crossing reduction, barycenter sweeps and PAV
+coordinate relaxation run over flat `Int32Array`/`Float64Array` buffers with
+CSR adjacency and no per-node objects. It is smallest on dense meshes with many
+edge labels, where label measurement and chain routing dominate for both
+engines. `moomaid` also produces smaller SVG on most cases (it emits compact
+paths without extra `<g>` wrappers), so the win is purely CPU time, not output
+size.
 
-**Backend observations.** On `wasm-gc` (executed by `moonrun`) the rankings are
-unchanged and the geomean speedups are slightly higher for
-`justjavac/mermaid` (88.0× vs 64.9× for community, 2.4× vs 2.3× for moomaid).
-Backend choice affects each engine differently: `justjavac/mermaid` is faster
-on `wasm-gc` than on `native` in every case, `moonbit-community/mermaid` is
-faster on `native`, and `moomaid` is faster on `wasm-gc`. These differences are
-codegen/runtime artifacts (native uses the C backend, `wasm-gc` runs on
-`moonrun`'s Wasm engine), not algorithmic ones.
+**Optimization notes.** Relative to the initial release, the current version is
+about 2.5–3× faster on native and 1.2–1.7× faster on wasm-gc. The main changes
+were: (1) formatting coordinates digit-by-digit directly into the SVG
+`StringBuilder` instead of building temporary strings (the SVG writer is the
+largest stage at roughly 40–50% of render time), (2) interning node ids from
+source ranges without allocating for repeated references and reusing parse-term
+arrays, (3) skipping redundant label copies for single-line labels and removing
+unused per-line width arrays, and (4) reusing scratch buffers for crossing
+counting and barycenter reordering in the layered layout.
+
+**Backend observations.** On `native` (C backend) `justjavac/mermaid` is faster
+than on `wasm-gc` in every case; `moonbit-community/mermaid` is also faster on
+`native`, while `moomaid` is faster on `wasm-gc`. These differences are
+codegen/runtime artifacts, not algorithmic ones.
 
 ## Caveats
 
 - Single machine, single process, single run per case; the fastest of three
   trials is reported. Expect ±10–15% run-to-run variance.
 - `moonbit-community/mermaid` is calibrated to 1 iteration because one render
-  takes 9–110 ms, so its numbers are the noisiest.
+  takes 9–85 ms, so its numbers are the noisiest.
 - The benchmark measures rendering throughput only. It does not measure
   correctness on the full Mermaid grammar, feature coverage (sequence, class,
   state, ER, gantt, etc.), or browser-side rendering quality. `justjavac/mermaid`
@@ -169,15 +175,15 @@ codegen/runtime artifacts (native uses the C backend, `wasm-gc` runs on
 
 | Case | justjavac/mermaid | moonbit-community | mizchi/moomaid | vs community | vs moomaid |
 |---|---:|---:|---:|---:|---:|
-| `tree-20` | 170.8 | 18848.1 | 579.5 | 110.3× | 3.4× |
-| `tree-50` | 284.9 | 31016.4 | 1219.9 | 108.8× | 4.3× |
-| `tree-100` | 605.8 | 56018.7 | 2751.6 | 92.5× | 4.5× |
-| `tree-200` | 1401.8 | 97195.4 | 5337.8 | 69.3× | 3.8× |
-| `mesh-50+20lbl` | 748.7 | 43776.3 | 1488.6 | 58.5× | 2.0× |
-| `mesh-100+50lbl` | 2350.9 | 109971.6 | 4664.1 | 46.8× | 2.0× |
-| `shapes-13` | 141.6 | 17645.7 | 368.8 | 124.6× | 2.6× |
-| `realistic-17` | 226.9 | 18359.8 | 509.0 | 80.9× | 2.2× |
-| **Geomean** | — | — | — | **82.4×** | **3.0×** |
+| `tree-20` | 78.1 | 16250.9 | 463.5 | 208.1× | 5.9× |
+| `tree-50` | 127.1 | 29145.5 | 1177.8 | 229.2× | 9.3× |
+| `tree-100` | 270.6 | 44197.5 | 2053.1 | 163.3× | 7.6× |
+| `tree-200` | 496.8 | 88083.0 | 4590.5 | 177.3× | 9.2× |
+| `mesh-50+20lbl` | 299.1 | 40303.9 | 1370.8 | 134.8× | 4.6× |
+| `mesh-100+50lbl` | 936.3 | 99108.3 | 4160.4 | 105.8× | 4.4× |
+| `shapes-13` | 55.6 | 16019.9 | 336.7 | 288.2× | 6.1× |
+| `realistic-17` | 96.4 | 19127.7 | 450.9 | 198.4× | 4.7× |
+| **Geomean** | — | — | — | **180.5×** | **6.2×** |
 
 ## Reproducing
 

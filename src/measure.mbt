@@ -87,7 +87,6 @@ fn measure_width(text : String, font_size : Int32, bold : Bool) -> Double {
 /// Metrics of a label after `<br>` line splitting.
 priv struct LabelMetrics {
   lines : Array[String]
-  widths : Array[Double]
   width : Double
   height : Double
 }
@@ -141,26 +140,27 @@ fn split_lines(text : String) -> Array[String] {
       i += 1
     }
   }
-  lines.push(text[start:n].to_owned())
+  if start == 0 {
+    lines.push(text)
+  } else {
+    lines.push(text[start:n].to_owned())
+  }
   lines
 }
 
 ///|
 fn measure_label(text : String, font_size : Int32, bold : Bool) -> LabelMetrics {
   let lines = split_lines(text)
-  let widths : Array[Double] = []
   let mut max_w = 0.0
   for line in lines {
     let w = measure_width(line, font_size, bold)
-    widths.push(w)
     if w > max_w {
       max_w = w
     }
   }
   let line_height = font_size.to_double() * 1.25
   let height = line_height * lines.length().to_double()
-  let _ = line_height
-  { lines, widths, width: max_w, height, }
+  { lines, width: max_w, height, }
 }
 
 ///|
@@ -211,30 +211,6 @@ fn shape_size(shape : Int32, tw : Double, th : Double) -> (Double, Double) {
       let w = if tw + 36.0 > 48.0 { tw + 36.0 } else { 48.0 }
       (w, th + 24.0)
     }
-  }
-}
-
-///|
-/// Format a coordinate with at most two decimal places, using integer
-/// arithmetic to avoid slow double-to-string conversion.
-fn fmt_num(v : Double) -> String {
-  let n = (v * 100.0).round().to_int()
-  if n == 0 {
-    return "0"
-  }
-  let neg = n < 0
-  let m = if neg { -n } else { n }
-  let q = m / 100
-  let r = m % 100
-  let sign = if neg { "-" } else { "" }
-  if r == 0 {
-    sign + q.to_string()
-  } else if r % 10 == 0 {
-    sign + q.to_string() + "." + (r / 10).to_string()
-  } else if r < 10 {
-    sign + q.to_string() + ".0" + r.to_string()
-  } else {
-    sign + q.to_string() + "." + r.to_string()
   }
 }
 

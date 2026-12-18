@@ -28,34 +28,38 @@ priv struct Graph {
 fn new_graph() -> Graph {
   {
     direction: DIR_TD,
-    node_ids: [],
-    node_labels: [],
-    node_shapes: [],
-    node_group: [],
-    group_titles: [],
-    group_parent: [],
-    edge_tail: [],
-    edge_head: [],
-    edge_label: [],
-    edge_style: [],
-    edge_arrow_start: [],
-    edge_arrow_end: [],
-    edge_minlen: [],
+    node_ids: Array(capacity=32),
+    node_labels: Array(capacity=32),
+    node_shapes: Array(capacity=32),
+    node_group: Array(capacity=32),
+    group_titles: Array(capacity=8),
+    group_parent: Array(capacity=8),
+    edge_tail: Array(capacity=32),
+    edge_head: Array(capacity=32),
+    edge_label: Array(capacity=32),
+    edge_style: Array(capacity=32),
+    edge_arrow_start: Array(capacity=32),
+    edge_arrow_end: Array(capacity=32),
+    edge_minlen: Array(capacity=32),
     buckets: Array::make(64, -1),
     current_group: -1,
   }
 }
 
 ///|
-fn str_hash(s : String) -> Int32 {
-  let n = s.length()
+fn str_hash_range(s : String, start : Int32, end : Int32) -> Int32 {
   let mut h = 0
-  let mut i = 0
-  while i < n {
+  let mut i = start
+  while i < end {
     h = h * 31 + s.unsafe_get(i).to_int()
     i += 1
   }
   h & 0x7FFFFFFF
+}
+
+///|
+fn str_hash(s : String) -> Int32 {
+  str_hash_range(s, 0, s.length())
 }
 
 ///|
@@ -73,20 +77,27 @@ fn insert_bucket(
 }
 
 ///|
-fn intern_node(g : Graph, id : String) -> Int32 {
+fn intern_node_range(
+  g : Graph,
+  s : String,
+  start : Int32,
+  end : Int32,
+) -> Int32 {
   let mask = g.buckets.length() - 1
-  let mut slot = str_hash(id) & mask
+  let view = s[start:end]
+  let mut slot = str_hash_range(s, start, end) & mask
   while true {
     let idx = g.buckets[slot]
     if idx < 0 {
       break
     }
-    if g.node_ids[idx] == id {
+    if view.equal_to_string(g.node_ids[idx]) {
       return idx
     }
     slot = (slot + 1) & mask
   }
   let idx = g.node_ids.length()
+  let id = view.to_owned()
   g.node_ids.push(id)
   g.node_labels.push(id)
   g.node_shapes.push(SHAPE_RECT)
@@ -305,7 +316,11 @@ fn clean_label(raw : String) -> String {
     lo += 1
     hi -= 1
   }
-  decode_entities(raw[lo:hi].to_owned())
+  if lo == 0 && hi == n {
+    decode_entities(raw)
+  } else {
+    decode_entities(raw[lo:hi].to_owned())
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -354,20 +369,15 @@ fn parse_link(
     i += 1
   }
   let run_start = i
-  while i < n && is_link_char(code_at(s, i)) {
-    i += 1
-  }
-  let run_len = i - run_start
-  if run_len == 0 {
-    raise ParseError("Expected an edge link")
-  }
   let mut has_eq = false
   let mut has_dot = false
   let mut has_tilde = false
   let mut dot_count = 0
-  let mut k = run_start
-  while k < i {
-    let c = code_at(s, k)
+  while i < n {
+    let c = code_at(s, i)
+    if !is_link_char(c) {
+      break
+    }
     if c == 61 {
       has_eq = true
     } else if c == 46 {
@@ -376,7 +386,11 @@ fn parse_link(
     } else if c == 126 {
       has_tilde = true
     }
-    k += 1
+    i += 1
+  }
+  let run_len = i - run_start
+  if run_len == 0 {
+    raise ParseError("Expected an edge link")
   }
   let style = if has_tilde {
     STYLE_INVISIBLE
@@ -685,8 +699,7 @@ fn parse_node_ref(
   if i == id_start {
     raise ParseError("Expected a node id")
   }
-  let id = s[id_start:i].to_owned()
-  let node = intern_node(g, id)
+  let node = intern_node_range(g, s, id_start, i)
   let j = skip_inline_ws(s, i, n)
   if j < n {
     let c = code_at(s, j)
@@ -728,13 +741,14 @@ fn parse_term(
   s : String,
   start : Int32,
   n : Int32,
-) -> (Array[Int32], Int32) raise MermaidError {
-  let nodes : Array[Int32] = []
+  out : Array[Int32],
+) -> Int32 raise MermaidError {
+  out.clear()
   let mut i = start
   while true {
     i = skip_inline_ws(s, i, n)
     let (node, next) = parse_node_ref(g, s, i, n)
-    nodes.push(node)
+    out.push(node)
     i = next
     let j = skip_inline_ws(s, i, n)
     if j < n && code_at(s, j) == 38 {
@@ -743,7 +757,7 @@ fn parse_term(
     }
     break
   }
-  (nodes, i)
+  i
 }
 
 ///|
@@ -753,9 +767,9 @@ fn parse_statement(
   start : Int32,
   n : Int32,
 ) -> Int32 raise MermaidError {
-  let (first, i0) = parse_term(g, s, start, n)
-  let mut i = i0
-  let mut prev = first
+  let mut prev : Array[Int32] = []
+  let mut next : Array[Int32] = []
+  let mut i = parse_term(g, s, start, n, prev)
   while true {
     i = skip_inline_ws(s, i, n)
     if i >= n {
@@ -774,14 +788,15 @@ fn parse_statement(
     if i >= n {
       raise ParseError("Expected a node after edge link")
     }
-    let (next, ni) = parse_term(g, s, i, n)
+    i = parse_term(g, s, i, n, next)
     for a in prev {
       for b in next {
         add_edge(g, a, b, link)
       }
     }
+    let tmp = prev
     prev = next
-    i = ni
+    next = tmp
   }
   i
 }
@@ -871,28 +886,54 @@ fn parse_flowchart(src : String) -> Graph raise MermaidError {
     if i >= n {
       break
     }
-    if match_keyword(src, i, "subgraph", n) {
-      i = parse_subgraph(g, src, i + 8, n)
-      continue
-    }
-    if match_keyword(src, i, "end", n) {
-      let cur = g.current_group
-      if cur >= 0 {
-        g.current_group = g.group_parent[cur]
+    let first = code_at(src, i)
+    if first == 115 {
+      // 's': subgraph, style
+      if match_keyword(src, i, "subgraph", n) {
+        i = parse_subgraph(g, src, i + 8, n)
+        continue
       }
-      i += 3
-      continue
-    }
-    if match_keyword(src, i, "direction", n) ||
-      match_keyword(src, i, "classDef", n) ||
-      match_keyword(src, i, "class", n) ||
-      match_keyword(src, i, "style", n) ||
-      match_keyword(src, i, "linkStyle", n) ||
-      match_keyword(src, i, "click", n) ||
-      match_keyword(src, i, "accTitle", n) ||
-      match_keyword(src, i, "accDescr", n) {
-      i = skip_to_line_end(src, i, n)
-      continue
+      if match_keyword(src, i, "style", n) {
+        i = skip_to_line_end(src, i, n)
+        continue
+      }
+    } else if first == 101 {
+      // 'e': end
+      if match_keyword(src, i, "end", n) {
+        let cur = g.current_group
+        if cur >= 0 {
+          g.current_group = g.group_parent[cur]
+        }
+        i += 3
+        continue
+      }
+    } else if first == 100 {
+      // 'd': direction
+      if match_keyword(src, i, "direction", n) {
+        i = skip_to_line_end(src, i, n)
+        continue
+      }
+    } else if first == 99 {
+      // 'c': classDef, class, click
+      if match_keyword(src, i, "classDef", n) ||
+        match_keyword(src, i, "class", n) ||
+        match_keyword(src, i, "click", n) {
+        i = skip_to_line_end(src, i, n)
+        continue
+      }
+    } else if first == 108 {
+      // 'l': linkStyle
+      if match_keyword(src, i, "linkStyle", n) {
+        i = skip_to_line_end(src, i, n)
+        continue
+      }
+    } else if first == 97 {
+      // 'a': accTitle, accDescr
+      if match_keyword(src, i, "accTitle", n) ||
+        match_keyword(src, i, "accDescr", n) {
+        i = skip_to_line_end(src, i, n)
+        continue
+      }
     }
     i = parse_statement(g, src, i, n)
   }

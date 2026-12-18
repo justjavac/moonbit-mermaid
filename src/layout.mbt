@@ -22,9 +22,8 @@ priv struct Layout {
   edge_font_size : Int32
   line_height : Double
   node_lines : Array[Array[String]]
-  node_widths : Array[Array[Double]]
   edge_label_lines : Array[Array[String]]
-  edge_label_widths : Array[Array[Double]]
+  edge_label_w : Array[Double]
   edge_chain_start : Array[Int32]
   edge_chain : Array[Int32]
   edge_label_node : Array[Int32]
@@ -43,6 +42,8 @@ fn count_crossings(
   succ_start : Array[Int32],
   succ_to : Array[Int32],
   max_rank : Int32,
+  bit : Array[Int32],
+  targets : Array[Int32],
 ) -> Int32 {
   let mut total = 0
   let mut r = 0
@@ -51,7 +52,11 @@ fn count_crossings(
     let ne = layer_start[r + 2]
     let next_len = ne - ns
     if next_len >= 2 {
-      let bit = Array::make(next_len + 1, 0)
+      let mut z = 0
+      while z <= next_len {
+        bit[z] = 0
+        z += 1
+      }
       let mut seen = 0
       let mut i = layer_start[r]
       while i < layer_start[r + 1] {
@@ -60,15 +65,16 @@ fn count_crossings(
         let s1 = succ_start[v + 1]
         let deg = s1 - s0
         if deg > 0 {
-          let targets : Array[Int32] = []
           let mut k = s0
+          let mut n_t = 0
           while k < s1 {
-            targets.push(pos[succ_to[k]] + 1)
+            targets[n_t] = pos[succ_to[k]] + 1
+            n_t += 1
             k += 1
           }
           // Insertion sort: nodes rarely have many outgoing segments.
           let mut a = 1
-          while a < deg {
+          while a < n_t {
             let item = targets[a]
             let mut b = a - 1
             while b >= 0 && targets[b] > item {
@@ -78,7 +84,9 @@ fn count_crossings(
             targets[b + 1] = item
             a += 1
           }
-          for t in targets {
+          let mut ti = 0
+          while ti < n_t {
+            let t = targets[ti]
             let mut q = 0
             let mut idx = t
             while idx > 0 {
@@ -92,6 +100,7 @@ fn count_crossings(
               u += u & -u
             }
             seen += 1
+            ti += 1
           }
         }
         i += 1
@@ -111,8 +120,9 @@ fn reorder_layer(
   adj_to : Array[Int32],
   pos : Array[Int32],
   bary : Array[Double],
+  arr : Array[Int32],
 ) -> Unit {
-  let arr : Array[Int32] = []
+  arr.clear()
   let mut i = start
   while i < end {
     let v = layer_nodes[i]
@@ -255,7 +265,6 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
   let edge_font = if font > 12 { font - 2 } else { font }
   // Measure real node labels.
   let node_lines : Array[Array[String]] = []
-  let node_widths : Array[Array[Double]] = []
   let disp_w : Array[Double] = []
   let disp_h : Array[Double] = []
   let mut i = 0
@@ -265,7 +274,6 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
     disp_w.push(w)
     disp_h.push(h)
     node_lines.push(lm.lines)
-    node_widths.push(lm.widths)
     i += 1
   }
   if real == 0 {
@@ -275,7 +283,6 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
   let edge_label_w : Array[Double] = []
   let edge_label_h : Array[Double] = []
   let edge_label_lines : Array[Array[String]] = []
-  let edge_label_widths : Array[Array[Double]] = []
   let pair_keys : Array[Int32] = []
   let mut any_label = false
   i = 0
@@ -287,12 +294,10 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
       edge_label_w.push(lm.width)
       edge_label_h.push(lm.height)
       edge_label_lines.push(lm.lines)
-      edge_label_widths.push(lm.widths)
     } else {
       edge_label_w.push(0.0)
       edge_label_h.push(0.0)
       edge_label_lines.push([])
-      edge_label_widths.push([])
     }
     let a = g.edge_tail[i]
     let b = g.edge_head[i]
@@ -613,8 +618,20 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
   // Crossing reduction: alternating barycenter sweeps, keep the best order.
   let bary = Array::make(n, 0.0)
   let best_order = layer_nodes.copy()
+  let mut max_layer = 0
+  i = 0
+  while i <= max_rank {
+    let len = layer_start[i + 1] - layer_start[i]
+    if len > max_layer {
+      max_layer = len
+    }
+    i += 1
+  }
+  let cross_bit = Array::make(max_layer + 1, 0)
+  let cross_targets = Array::make(n, 0)
+  let order_scratch : Array[Int32] = []
   let mut best_cross = count_crossings(
-    layer_start, layer_nodes, pos, succ_start, succ_to, max_rank,
+    layer_start, layer_nodes, pos, succ_start, succ_to, max_rank, cross_bit, cross_targets,
   )
   let mut iter = 0
   while iter < 6 && best_cross > 0 {
@@ -629,6 +646,7 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
           pred_to,
           pos,
           bary,
+          order_scratch,
         )
         r += 1
       }
@@ -643,12 +661,13 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
           succ_to,
           pos,
           bary,
+          order_scratch,
         )
         r -= 1
       }
     }
     let c = count_crossings(
-      layer_start, layer_nodes, pos, succ_start, succ_to, max_rank,
+      layer_start, layer_nodes, pos, succ_start, succ_to, max_rank, cross_bit, cross_targets,
     )
     if c < best_cross {
       best_cross = c
@@ -850,9 +869,8 @@ fn compute_layout(g : Graph, opt : RenderOptions) -> Layout raise MermaidError {
     edge_font_size: edge_font,
     line_height,
     node_lines,
-    node_widths,
     edge_label_lines,
-    edge_label_widths,
+    edge_label_w,
     edge_chain_start,
     edge_chain,
     edge_label_node,
