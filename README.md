@@ -242,10 +242,10 @@ mapping of which ideas were adopted.
 End-to-end render time (parse + layout + SVG string) on the native and wasm-gc
 backends, geometric mean across eight flowchart workloads from 13 to 200 nodes:
 
-| Backend | vs `moonbit-community/mermaid` | vs `mizchi/moomaid` |
-| --- | ---: | ---: |
-| native | 200.9× faster | 7.2× faster |
-| wasm-gc | 118.0× faster | 3.2× faster |
+| Backend | vs `mizchi/moomaid` |
+| --- | ---: |
+| native | 7.2× faster |
+| wasm-gc | 3.2× faster |
 
 `mizchi/moomaid` 0.4.1 officially supports only `js` and `wasm`; its native and
 wasm-gc numbers were taken from the same source with only `supported_targets`

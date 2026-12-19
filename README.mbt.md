@@ -55,8 +55,7 @@ test {
 - `README.md` — full guide, syntax, options and architecture notes.
 - `docs/PELE_ANALYSIS.md` — analysis of why `obsidianmd/pele` is fast and how
   this package applies those ideas.
-- `docs/BENCH.md` — native and wasm-gc benchmarks against
-  `moonbit-community/mermaid` and `mizchi/moomaid`.
+- `docs/BENCH.md` — native and wasm-gc benchmarks against `mizchi/moomaid`.
 
 ## License
 
