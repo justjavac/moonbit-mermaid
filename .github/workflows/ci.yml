@@ -145,8 +145,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          exe_ext=""
-          if [[ "$RUNNER_OS" == "Windows" ]]; then exe_ext=".exe"; fi
           run_3() {
             local tag="$1"
             shift
@@ -155,7 +153,7 @@ jobs:
               "$@" | tee "bench-results/${tag}_p${r}.txt"
             done
           }
-          run_3 native "bench/_build/native/release/build/justjavac/mermaid-bench/mermaid-bench${exe_ext}"
+          run_3 native "bench/_build/native/release/build/justjavac/mermaid-bench/mermaid-bench.exe"
           run_3 wasm_gc moonrun bench/_build/wasm-gc/release/build/justjavac/mermaid-bench/mermaid-bench.wasm --
           run_3 wasm moonrun bench/_build/wasm/release/build/justjavac/mermaid-bench/mermaid-bench.wasm --
           run_3 js node --enable-source-maps bench/_build/js/release/build/justjavac/mermaid-bench/mermaid-bench.js
