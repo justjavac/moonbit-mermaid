@@ -80,6 +80,30 @@ jobs:
           moon test --target wasm
           rm src/README.mbt.md
 
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: moon update
+        run: |
+          moon update
+          moon -C bench update
+
+      - name: moon check bench packages
+        run: |
+          moon -C bench check --target native --deny-warn .
+          moon -C bench check --target wasm-gc --deny-warn .
+          moon -C bench check --target js --deny-warn .
+          moon -C bench check --target wasm --deny-warn .
+          moon -C bench check --target js --deny-warn moomaid
+          moon -C bench check --target wasm --deny-warn moomaid
+
   coverage:
     runs-on: ubuntu-latest
     steps:
