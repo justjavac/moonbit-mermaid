@@ -64,4 +64,13 @@ Summary rows (after all cases):
 - `#summary|speedup|<first>_over_<other>|factor|<x>` — geometric mean of
   `t_other / t_first` over cases both completed; `<first>` is `<x>` times faster.
 
+## CI runs
+
+The `bench` job in `.github/workflows/ci.yml` runs `moon check` and the full
+`--release` benchmarks (3 separate processes per configuration) on
+`ubuntu-latest` and `windows-latest`, records runner/toolchain details into
+`bench-results/environment.txt`, and uploads raw outputs as the
+`bench-results-<os>` workflow artifacts. Numbers in `docs/BENCH.md` are
+generated from those CI artifacts.
+
 Full write-up and measured numbers: [`../docs/BENCH.md`](../docs/BENCH.md).
