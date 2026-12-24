@@ -1,0 +1,7 @@
+import {
+  "justjavac/mermaid-bench/harness",
+  "justjavac/mermaid" @mine,
+  "moonbit-community/mermaid" @community,
+}
+
+pkgtype(kind: "executable")

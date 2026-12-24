@@ -1,0 +1,10 @@
+supported_targets = "js+wasm"
+
+import {
+  "justjavac/mermaid-bench/harness",
+  "justjavac/mermaid" @mine,
+  "moonbit-community/mermaid" @community,
+  "mizchi/moomaid" @moomaid_lib,
+}
+
+pkgtype(kind: "executable")
