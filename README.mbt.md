@@ -55,7 +55,8 @@ test {
 - `README.md` — full guide, syntax, options and architecture notes.
 - `docs/PELE_ANALYSIS.md` — analysis of why `obsidianmd/pele` is fast and how
   this package applies those ideas.
-- `docs/BENCH.md` — native and wasm-gc benchmarks against `mizchi/moomaid`.
+- `docs/BENCH.md` — benchmarks against `moonbit-community/mermaid` (all four
+  backends) and `mizchi/moomaid` (`js`/`wasm`); harness lives in `bench/`.
 
 ## License
 

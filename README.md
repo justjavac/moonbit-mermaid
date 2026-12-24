@@ -239,17 +239,24 @@ mapping of which ideas were adopted.
 
 ### Benchmarks
 
-End-to-end render time (parse + layout + SVG string) on the native and wasm-gc
-backends, geometric mean across eight flowchart workloads from 13 to 200 nodes:
+End-to-end render time (parse + layout + SVG string), geometric mean speedup
+across eight flowchart workloads from 13 to 200 nodes (3-process medians on
+Windows 11, MoonBit 0.1.20261221):
 
-| Backend | vs `mizchi/moomaid` |
-| --- | ---: |
-| native | 7.2× faster |
-| wasm-gc | 3.2× faster |
+| Backend | vs `moonbit-community/mermaid` 0.2.3 | vs `mizchi/moomaid` 0.4.1 |
+| --- | ---: | ---: |
+| native | 199.4× faster | — (upstream targets `js+wasm`) |
+| wasm-gc | 125.0× faster | — (upstream targets `js+wasm`) |
+| js | 166.2× faster | 3.4× faster |
+| wasm | 190.6× faster | 6.7× faster |
 
-`mizchi/moomaid` 0.4.1 officially supports only `js` and `wasm`; its native and
-wasm-gc numbers were taken from the same source with only `supported_targets`
-extended. Full per-case tables, output sizes, methodology and caveats are in
+The benchmark harness lives in [`bench/`](bench/README.md) inside this
+repository as a separate nested module, so benchmark dependencies do not leak
+into the library's `moon.mod`. `moonbit-community/mermaid` 0.2.3 installs
+directly from mooncakes on Windows (0.2.2 failed because its zip contained a
+file named `*.err`). `mizchi/moomaid` 0.4.1 officially supports only `js` and
+`wasm` and is compared unmodified on those two backends. Full per-case tables,
+output sizes, methodology and reproduction commands are in
 [docs/BENCH.md](docs/BENCH.md).
 
 ## Limitations
