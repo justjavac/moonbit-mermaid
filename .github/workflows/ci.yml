@@ -81,14 +81,28 @@ jobs:
           rm src/README.mbt.md
 
   bench:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - name: install
+        if: ${{ matrix.os != 'windows-latest' }}
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: install on windows
+        if: ${{ matrix.os == 'windows-latest' }}
+        run: |
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser; irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          "C:\Users\runneradmin\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: moon update
         run: |
@@ -103,6 +117,58 @@ jobs:
           moon -C bench check --target wasm --deny-warn .
           moon -C bench check --target js --deny-warn moomaid
           moon -C bench check --target wasm --deny-warn moomaid
+
+      - name: record environment
+        shell: bash
+        run: |
+          mkdir -p bench-results
+          {
+            echo "github_event_name=${{ github.event_name }}"
+            echo "github_sha=${{ github.sha }}"
+            echo "image_os=${ImageOS:-unknown}"
+            echo "image_version=${ImageVersion:-unknown}"
+            moon version --all
+            node --version
+            node -e 'const os = require("os"); const c = os.cpus(); console.log(`node_platform=${os.platform()}`); console.log(`os_release=${os.release()}`); console.log(`arch=${os.arch()}`); console.log(`cpu_model=${c[0].model}`); console.log(`logical_cpus=${c.length}`); console.log(`ram_gb=${(os.totalmem() / 1024 ** 3).toFixed(1)}`);'
+          } | tee bench-results/environment.txt
+
+      - name: build release benchmarks
+        run: |
+          moon -C bench build --target native --release .
+          moon -C bench build --target wasm-gc --release .
+          moon -C bench build --target wasm --release .
+          moon -C bench build --target js --release .
+          moon -C bench build --target js --release moomaid
+          moon -C bench build --target wasm --release moomaid
+
+      - name: run benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe_ext=""
+          if [[ "$RUNNER_OS" == "Windows" ]]; then exe_ext=".exe"; fi
+          run_3() {
+            local tag="$1"
+            shift
+            for r in 1 2 3; do
+              echo "=== ${tag} run ${r} ==="
+              "$@" | tee "bench-results/${tag}_p${r}.txt"
+            done
+          }
+          run_3 native "bench/_build/native/release/build/justjavac/mermaid-bench/mermaid-bench${exe_ext}"
+          run_3 wasm_gc moonrun bench/_build/wasm-gc/release/build/justjavac/mermaid-bench/mermaid-bench.wasm --
+          run_3 wasm moonrun bench/_build/wasm/release/build/justjavac/mermaid-bench/mermaid-bench.wasm --
+          run_3 js node --enable-source-maps bench/_build/js/release/build/justjavac/mermaid-bench/mermaid-bench.js
+          run_3 js_moomaid node --enable-source-maps bench/_build/js/release/build/justjavac/mermaid-bench/moomaid/moomaid.js
+          run_3 wasm_moomaid moonrun bench/_build/wasm/release/build/justjavac/mermaid-bench/moomaid/moomaid.wasm --
+
+      - name: upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results-${{ matrix.os }}
+          path: bench-results/
+          if-no-files-found: warn
 
   coverage:
     runs-on: ubuntu-latest
